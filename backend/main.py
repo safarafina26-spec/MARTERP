@@ -1,16 +1,26 @@
+from contextlib import asynccontextmanager
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from .config import APP_DIR
+from .config import APP_DIR, DB_NAME
 from .db import get_db_read
 from .routers import auth_router, laporan_router, master_router, transaksi_router
+from .seed import init_schema_and_seed
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_schema_and_seed(reset=False)
+    yield
+
 
 app = FastAPI(
     title="MATERP - Madura Tobacco Enterprise Resource Planning",
     description="Sistem ERP Terintegrasi Kelompok Tani Tembakau Kabupaten Pamekasan, Madura",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -32,7 +42,7 @@ def health_check():
     with get_db_read() as (_, cur):
         cur.execute("SELECT 1 AS ok")
         row = cur.fetchone()
-    return {"status": "ok", "database": "materp_db", "db_check": row["ok"] == 1}
+    return {"status": "ok", "database": DB_NAME, "db_check": row["ok"] == 1}
 
 
 FRONTEND_DIR = os.path.join(APP_DIR, "frontend")

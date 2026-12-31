@@ -1,6 +1,6 @@
 import os
 from datetime import date, timedelta
-from .config import APP_DIR
+from .config import APP_DIR, DB_NAME
 from .db import get_connection
 from .security import hash_password
 
@@ -14,8 +14,21 @@ def init_schema_and_seed(reset: bool = False):
     try:
         with conn.cursor() as cur:
             if reset:
-                cur.execute("DROP DATABASE IF EXISTS materp_db")
+                cur.execute(f"DROP DATABASE IF EXISTS `{DB_NAME}`")
+            cur.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{DB_NAME}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    conn = get_connection(use_db=True)
+    try:
+        with conn.cursor() as cur:
             for stmt in [s.strip() for s in schema_sql.split(";") if s.strip()]:
+                upper_stmt = stmt.upper()
+                if upper_stmt.startswith("CREATE DATABASE") or upper_stmt.startswith("USE "):
+                    continue
                 cur.execute(stmt)
         conn.commit()
     finally:
